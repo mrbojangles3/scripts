@@ -56,7 +56,7 @@ else
 		KEYWORDS="~alpha amd64 ~arm arm64 ~hppa ~loong ~m68k ~mips ~ppc ppc64 ~riscv ~s390 ~sparc ~x86 ~arm64-macos ~x64-macos ~x64-solaris"
 	fi
 
-	BDEPEND="verify-sig? ( >=sec-keys/openpgp-keys-bradking-20250904 )"
+	BDEPEND="verify-sig? ( >=sec-keys/openpgp-keys-bradking-20260908 )"
 fi
 
 [[ ${CMAKE_DOCS_PREBUILT} == 1 ]] && CMAKE_DOCS_USEFLAG="doc"
@@ -70,7 +70,7 @@ RESTRICT="!test? ( test )"
 
 # >= 1.51.0-r1 for ppc32 workaround (bug #941738)
 RDEPEND="
-	>=app-arch/libarchive-3.3.3:=
+	>=app-arch/libarchive-3.8.0:=
 	app-crypt/rhash:0=
 	>=dev-libs/expat-2.0.1
 	>=dev-libs/jsoncpp-1.9.2-r2:0=
@@ -287,6 +287,11 @@ src_test() {
 		"TestUpload"
 		# RunCMake.CMP0125, known failure reported upstream (bug #829414)
 		"RunCMake.CMP0125"
+	)
+
+	tc-has-64bit-time_t || CMAKE_SKIP_TESTS+=(
+		# CMake Error: Cannot parse SOURCE_DATE_EPOCH as integer
+		"RunCMake.string"
 	)
 
 	local myctestargs=(
