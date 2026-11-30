@@ -92,6 +92,8 @@ python_test() {
 	# this one needs to be copied, because upstream uses doc/../../../doc
 	cp -r "${S}"/doc "${dir}"/../../ || die
 	ln -s "${S}"/doc "${dir}"/../../../../ || die
+	# ano now ../../test.py, I guess
+	cp "${S}"/test.py "${dir}"/../../ || die
 
 	"${EPYTHON}" test.py --no-src -vv --all-levels -p ||
 		die "Tests fail on ${EPYTHON}"
