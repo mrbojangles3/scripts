@@ -7,7 +7,7 @@ DISTUTILS_EXT=1
 DISTUTILS_USE_PEP517=setuptools
 PYPI_PN="MarkupSafe"
 PYPI_VERIFY_REPO=https://github.com/pallets/markupsafe
-PYTHON_COMPAT=( python3_{11..15} python3_{13..15}t pypy3_11 )
+PYTHON_COMPAT=( python3_{12..15} python3_{14..15}t )
 
 inherit distutils-r1 pypi
 
@@ -25,6 +25,11 @@ IUSE="+native-extensions"
 
 EPYTEST_PLUGINS=()
 distutils_enable_tests pytest
+
+EPYTEST_DESELECT=(
+	# GC nonsense
+	tests/test_leak.py::test_markup_leaks
+)
 
 src_prepare() {
 	distutils-r1_src_prepare
