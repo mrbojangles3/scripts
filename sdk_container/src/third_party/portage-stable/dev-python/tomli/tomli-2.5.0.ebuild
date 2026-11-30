@@ -1,11 +1,10 @@
 # Copyright 2021-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
-# please keep this ebuild at EAPI 8 -- sys-apps/portage dep
 EAPI=8
 
-DISTUTILS_USE_PEP517=no
-PYTHON_COMPAT=( python3_{11..15} python3_{13..15}t pypy3_11 )
+DISTUTILS_USE_PEP517=flit-core
+PYTHON_COMPAT=( python3_{12..15} python3_{14..15}t pypy3_12 )
 
 inherit distutils-r1 pypi
 
@@ -17,7 +16,6 @@ HOMEPAGE="
 SRC_URI="
 	https://github.com/hukkin/tomli/archive/${PV}.tar.gz
 		-> ${P}.gh.tar.gz
-	$(pypi_wheel_url --unpack)
 "
 
 LICENSE="MIT"
@@ -29,12 +27,3 @@ BDEPEND="
 "
 
 distutils_enable_tests unittest
-
-python_compile() {
-	python_domodule src/tomli "${WORKDIR}"/*.dist-info
-}
-
-python_install() {
-	distutils-r1_python_install
-	python_optimize
-}
