@@ -1,6 +1,22 @@
 # Copyright 1999-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
+# Eray Aslan <eras@gentoo.org> (2026-12-04)
+# net-mail/dovecot is not keyworded here
+mail-filter/maildrop dovecot
+
+# Mike Gilbert <floppym@gentoo.org> (2026-11-07)
+# dev-ruby/asciidoctor is not keyworded.
+sys-kernel/dracut asciidoctor
+
+# Michał Górny <mgorny@gentoo.org> (2026-09-29)
+# Requires virtual/pandoc.
+>=dev-libs/xmlsec-1.3.11 doc
+
+# Arthur Zamarin <arthurzam@gentoo.org> (2026-09-19)
+# gui-libs/gtk:4 is not keyworded here
+app-editors/gvim gtk4
+
 # Sam James <sam@gentoo.org> (2026-09-04)
 # sys-apps/xdg-desktop-portal not keyworded here
 x11-base/xwayland libei
@@ -65,10 +81,6 @@ dev-ruby/minitest-hooks test
 # app-arch/plzip is not keyworded
 app-alternatives/lzip plzip
 
-# Eray Aslan <eras@gentoo.org> (2025-05-08)
-# dev-db/tinycdb is not keyworded here
-net-mail/dovecot cdb
-
 # NRK <nrk@disroot.org> (2025-04-07)
 # media-libs/libyuv is not keyworded
 media-libs/imlib2 y4m
@@ -88,6 +100,7 @@ dev-libs/re2 benchmark
 # Sam James <sam@gentoo.org> (2025-01-14)
 # dev-libs/libpfm is not yet keyworded here
 dev-cpp/benchmark libpfm
+dev-libs/elfutils libpfm
 
 # Sam James <sam@gentoo.org> (2025-01-10)
 # Many unkeyworded dependencies like parts of TL (bug #947788)
@@ -342,10 +355,6 @@ net-analyzer/rrdtool rados
 # Lars Wendler <polynomial-c@gentoo.org> (2016-11-17)
 # jit not supported on s390
 dev-libs/libpcre2 jit
-
-# Sergey Popov <pinkbyte@gentoo.org> (2015-10-24)
-# Not tested
-net-mail/dovecot lz4
 
 # Mikle Kolyada <zlogene@gentoo.org> (2014-01-11)
 # too much unkeyworded dependencies (bug #497068)
