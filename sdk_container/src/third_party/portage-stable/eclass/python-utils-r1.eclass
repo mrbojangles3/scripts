@@ -39,6 +39,7 @@ inherit multiprocessing toolchain-funcs
 # @DESCRIPTION:
 # All supported Python implementations, most preferred last.
 _PYTHON_ALL_IMPLS=(
+	pypy3_12
 	python3_{12..13}
 	python3_{14..15}{t,}
 )
@@ -137,7 +138,7 @@ _python_set_impls() {
 			# please keep them in sync with _PYTHON_ALL_IMPLS
 			# and _PYTHON_HISTORICAL_IMPLS
 			case ${i} in
-				python3_1[2-5]|python3_1[4-5]t)
+				python3_1[2-5]|python3_1[4-5]t|pypy3_12)
 					;;
 				# implementations deprecated prior to EAPI 9 are fatal
 				jython2_7|pypy|pypy1_[89]|pypy2_0|pypy3|pypy3_11|python2_[5-7]|python3_[1-9]|python3_1[01]|python3_13t)
@@ -237,18 +238,18 @@ _python_impl_matches() {
 				fi
 				return 0
 				;;
-			3.[89]|3.10)
+			3.[89]|3.1[01])
 				[[ ${EAPI} != [78] ]] &&
 					die "Please remove old implementations from ${FUNCNAME[1]} in EAPI ${EAPI}"
 				;&
-			3.1[1-5])
+			3.1[2-5])
 				[[ ${impl%t} == python${pattern/./_} || ${impl} == pypy${pattern/./_} ]] &&
 					return 0
 				;;
-			jython2_7|pypy|pypy1_[89]|pypy2_0|pypy3|python2_[5-7]|python3_[1-9]|python3_10)
+			jython2_7|pypy|pypy1_[89]|pypy2_0|pypy3|pypy3_11|python2_[5-7]|python3_[1-9]|python3_1[01]|python3_13t)
 				[[ ${EAPI} != [78] ]] &&
 					die "Please remove old implementations from ${FUNCNAME[1]} in EAPI ${EAPI}"
-				;;
+				;&
 			*)
 				# unify value style to allow lax matching
 				[[ ${impl} == ${pattern/./_} ]] && return 0
@@ -1417,6 +1418,47 @@ _set_epytest_plugins() {
 # are useful here), rather than globally.  It must not be set
 # in ebuilds.
 
+# @ECLASS_VARIABLE: _EPYTEST_PLUGIN_SCRIPT
+# @INTERNAL
+# @DESCRIPTION:
+# Script used to obtain -p flags or PYTEST_PLUGINS value for specified
+# plugins.
+_EPYTEST_PLUGIN_SCRIPT='
+import os
+import sys
+from importlib.metadata import distribution, entry_points
+
+# -a for -p args; -e for PYTEST_PLUGINS envvar
+mode = sys.argv[1]
+assert mode in ("-a", "-e")
+
+env_plugins = os.environ.get("PYTEST_PLUGINS", "").split(",")
+packages = {distribution(x).name for x in sys.argv[2:]}
+packages_found = set()
+# In packages defining multiple entry points, we must
+# list them in the same order (for PYTEST_PLUGINS)!
+plugins = []
+for ep in entry_points(group="pytest11"):
+	if ep.dist.name in packages:
+		packages_found.add(ep.dist.name)
+		if mode == "-e":
+			plugins.append(ep.value)
+		elif mode == "-a" and ep.value not in env_plugins:
+			plugins.append(f"-p{ep.name}")
+
+packages_left = packages - packages_found
+if packages_left:
+	raise RuntimeError(
+		f"Packages {packages_left} have no pytest11 "
+		"entry points. Is EPYTEST_PLUGINS valid?"
+	)
+
+if mode == "-e":
+	sys.stdout.write(",".join(plugins))
+elif mode == "-a":
+	sys.stdout.write("\0".join(sorted(plugins)))
+'
+
 # @FUNCTION: epytest
 # @USAGE: [<args>...]
 # @DESCRIPTION:
@@ -1484,36 +1526,16 @@ epytest() {
 		if [[ ${EPYTEST_PLUGINS[@]} ]]; then
 			if [[ ${EPYTEST_PLUGIN_LOAD_VIA_ENV} ]]; then
 				local -x PYTEST_PLUGINS=$(
-					"${EPYTHON}" - "${EPYTEST_PLUGINS[@]}" <<-EOF || die
-						import sys
-						from importlib.metadata import distribution, entry_points
-
-						packages = {distribution(x).name for x in sys.argv[1:]}
-						# In packages defining multiple entry points, we must
-						# list them in the same order!
-						plugins = (
-							x.value for x in entry_points(group="pytest11")
-							if x.dist.name in packages
-						)
-						sys.stdout.write(",".join(plugins))
-					EOF
+					"${EPYTHON}" - -e "${EPYTEST_PLUGINS[@]}" \
+							<<<${_EPYTEST_PLUGIN_SCRIPT} ||
+						die "Failed getting pytest entry points"
 				)
 			else
 				local plugin_args=()
 				readarray -t -d '' plugin_args < <(
-					"${EPYTHON}" - "${EPYTEST_PLUGINS[@]}" <<-EOF || die
-						import os
-						import sys
-						from importlib.metadata import distribution, entry_points
-
-						env_plugins = os.environ.get("PYTEST_PLUGINS", "").split(",")
-						packages = {distribution(x).name for x in sys.argv[1:]}
-						eps = {
-							f"-p{x.name}" for x in entry_points(group="pytest11")
-							if x.dist.name in packages and x.value not in env_plugins
-						}
-						sys.stdout.write("\\0".join(sorted(eps)))
-					EOF
+					"${EPYTHON}" - -a "${EPYTEST_PLUGINS[@]}" \
+							<<<${_EPYTEST_PLUGIN_SCRIPT} ||
+						die "Failed getting pytest plugin names"
 				)
 				args+=( "${plugin_args[@]}" )
 			fi
