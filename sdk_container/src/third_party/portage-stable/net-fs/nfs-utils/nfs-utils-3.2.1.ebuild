@@ -1,25 +1,28 @@
-# Copyright 1999-2025 Gentoo Authors
+# Copyright 1999-2026 Gentoo Authors
 # Distributed under the terms of the GNU General Public License v2
 
 EAPI=8
 
-inherit autotools linux-info systemd
+inherit autotools linux-info systemd udev
 
 DESCRIPTION="NFS client and server daemons"
-HOMEPAGE="http://linux-nfs.org/ https://git.linux-nfs.org/?p=steved/nfs-utils.git"
+HOMEPAGE="
+	https://wiki.linux-nfs.org/wiki/index.php/Main_Page
+	https://git.linux-nfs.org/cgit/steved/nfs-utils.git
+"
 
 if [[ ${PV} == *_rc* ]] ; then
 	MY_PV="$(ver_rs 1- -)"
 	SRC_URI="http://git.linux-nfs.org/?p=steved/nfs-utils.git;a=snapshot;h=refs/tags/${PN}-${MY_PV};sf=tgz -> ${P}.tar.gz"
 	S="${WORKDIR}/${PN}-${PN}-${MY_PV}"
 else
-	SRC_URI="https://downloads.sourceforge.net/nfs/${P}.tar.bz2"
-	KEYWORDS="~alpha amd64 arm arm64 ~hppa ~loong ~m68k ~mips ppc ppc64 ~riscv ~s390 ~sparc x86"
+	SRC_URI="https://downloads.sourceforge.net/nfs/${P}.tar.xz"
+	KEYWORDS="~alpha ~amd64 ~arm ~arm64 ~hppa ~loong ~m68k ~mips ~ppc ~ppc64 ~riscv ~s390 ~sparc ~x86"
 fi
 
 LICENSE="GPL-2"
 SLOT="0"
-IUSE="caps junction kerberos ldap +libmount +nfsv3 +nfsv4 sasl selinux tcpd +uuid"
+IUSE="caps junction kerberos ldap +libmount nfsdctl +nfsv3 +nfsv4 sasl selinux tcpd +uuid"
 REQUIRED_USE="|| ( nfsv3 nfsv4 ) kerberos? ( nfsv4 )"
 # bug #315573
 RESTRICT="test"
@@ -31,9 +34,9 @@ RESTRICT="test"
 COMMON_DEPEND="
 	dev-libs/libxml2:=
 	net-libs/libtirpc:=
-	sys-fs/e2fsprogs
 	dev-db/sqlite:3
 	dev-libs/libevent:=
+	>=dev-libs/libnl-3.1:3
 	caps? ( sys-libs/libcap )
 	ldap? (
 		net-nds/openldap:=
@@ -43,6 +46,9 @@ COMMON_DEPEND="
 		)
 	)
 	libmount? ( sys-apps/util-linux )
+	nfsdctl? (
+		sys-libs/readline:=
+	)
 	nfsv3? ( >=net-nds/rpcbind-0.2.4 )
 	nfsv4? (
 		>=sys-apps/keyutils-1.5.9:=
@@ -69,6 +75,8 @@ BDEPEND="
 	virtual/pkgconfig
 "
 
+DOCS=( README linux-nfs/KNOWNBUGS )
+
 PATCHES=(
 	"${FILESDIR}"/${PN}-2.5.2-no-werror.patch
 	"${FILESDIR}"/${PN}-udev-sysctl.patch
@@ -88,9 +96,10 @@ pkg_setup() {
 src_prepare() {
 	default
 
-	sed \
-		-e "/^sbindir/s:= := \"${EPREFIX}\":g" \
-		-i utils/*/Makefile.am || die
+	if [[ -n "${EPREFIX}" ]]; then
+		sed -i "/^sbindir/s:= := \"${EPREFIX}\":g" \
+			utils/*/Makefile.am || die
+	fi
 
 	eautoreconf
 }
@@ -105,7 +114,6 @@ src_configure() {
 	export ac_cv_header_sasl_sasl_h=$(usex sasl)
 
 	local myeconfargs=(
-		--disable-static
 		--with-statedir="${EPREFIX}"/var/lib/nfs
 		--enable-tirpc
 		--with-tirpcinclude="${ESYSROOT}"/usr/include/tirpc/
@@ -120,10 +128,11 @@ src_configure() {
 		$(use_enable kerberos svcgss)
 		$(use_enable ldap)
 		$(use_enable libmount libmount-mount)
+		$(use_enable nfsdctl)
 		$(use_enable nfsv4)
+		$(use_enable nfsv4 blkmapd)
 		$(use_enable nfsv4 nfsdcld)
 		$(use_enable nfsv4 nfsdcltrack)
-		$(use_enable nfsv4 nfsv41)
 		$(use_enable nfsv4 nfsv4server)
 		$(use_enable uuid)
 		$(use_with kerberos krb5 "${ESYSROOT}"/usr)
@@ -141,8 +150,6 @@ src_compile() {
 
 src_install() {
 	default
-	rm linux-nfs/Makefile* || die
-	dodoc -r linux-nfs README
 
 	# Don't overwrite existing xtab/etab, install the original
 	# versions somewhere safe...  more info in pkg_postinst
@@ -167,19 +174,22 @@ src_install() {
 	doins "${FILESDIR}"/exports
 	keepdir /etc/exports.d
 
-	local f list=()
-	if use nfsv4 ; then
-		list+=( rpc.idmapd rpc.pipefs )
-		use kerberos && list+=( rpc.gssd rpc.svcgssd )
+	local initds=( nfs{,client} rpc.statd )
+	if use nfsv4; then
+		initds+=( rpc.{idmapd,pipefs} )
+		use kerberos && initds+=( rpc.{,svc}gssd )
 	fi
 
-	local sedexp=( -e '#placehoder' )
-	use nfsv3 || sedexp+=( -e '/need portmap/d' )
+	local f
+	for f in "${initds[@]}" ; do
+		newinitd "${FILESDIR}"/${f}.initd ${f}
+		if ! use nfsv3; then
+			sed -i '/need portmap/d' "${ED}/etc/init.d/${f}" || die
+		fi
+	done
 
-	mkdir -p "${T}/init.d" || die
-	for f in nfs nfsclient rpc.statd "${list[@]}" ; do
-		sed "${sedexp[@]}" "${FILESDIR}/${f}.initd" > "${T}/init.d/${f}" || die
-		doinitd "${T}/init.d/${f}"
+	for f in nfs nfsclient ; do
+		newconfd "${FILESDIR}"/${f}.confd ${f}
 	done
 
 	local systemd_systemunitdir="$(systemd_get_systemunitdir)"
@@ -198,7 +208,7 @@ src_install() {
 	keepdir /var/lib/nfs/v4recovery
 
 	# No static archives
-	find "${ED}" -name '*.la' -delete || die
+	find "${ED}" -type f -name '*.la' -delete || die
 }
 
 pkg_postinst() {
@@ -211,4 +221,9 @@ pkg_postinst() {
 		einfo "Copying default ${f##*/} from ${EPREFIX}/usr/$(get_libdir)/nfs to ${EPREFIX}/var/lib/nfs"
 		cp -pPR "${f}" "${EROOT}"/var/lib/nfs/
 	done
+	udev_reload
+}
+
+pkg_postrm() {
+	udev_reload
 }
