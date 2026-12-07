@@ -28,6 +28,11 @@ BDEPEND="
 EPYTEST_PLUGINS=()
 distutils_enable_tests pytest
 
+EPYTEST_IGNORE=(
+	# benchmarks
+	tests/test_perf.py
+)
+
 python_prepare_all() {
 	distutils-r1_python_prepare_all
 
@@ -36,23 +41,4 @@ python_prepare_all() {
 	else
 		export SETUPPY_FORCE_PURE=1
 	fi
-}
-
-python_test() {
-	local EPYTEST_DESELECT=(
-		# benchmarks
-		tests/test_lazy_object_proxy.py::test_perf
-		tests/test_lazy_object_proxy.py::test_proto
-	)
-
-	case ${EPYTHON} in
-		python3.15*)
-			EPYTEST_DESELECT+=(
-				tests/test_async_py3.py::test_await_12
-				tests/test_async_py3.py::test_await_13
-				tests/test_async_py3.py::test_await_5
-			)
-	esac
-
-	epytest -o strict_markers=False
 }
