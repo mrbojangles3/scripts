@@ -22,7 +22,7 @@ S="${WORKDIR}/${MY_P}"
 
 LICENSE="GPL-2" # GPL-2 only
 SLOT="0"
-IUSE="debug livecd make-symlinks math mdev pam selinux sep-usr static syslog systemd"
+IUSE="debug livecd make-symlinks math mdev pam selinux sep-usr static syslog"
 REQUIRED_USE="pam? ( !static )"
 RESTRICT="test"
 
@@ -87,6 +87,8 @@ PATCHES=(
 	"${FILESDIR}"/${PN}-1.36.1-kernel-6.8.patch
 
 	"${FILESDIR}"/${PN}-1.36.1-skip-dynamic-relocations.patch
+
+	"${FILESDIR}"/${PN}-1.36.1-finit-module-compressed-file.patch
 )
 
 src_prepare() {
@@ -195,7 +197,6 @@ src_configure() {
 	busybox_config_option pam PAM
 	busybox_config_option static STATIC
 	busybox_config_option syslog {K,SYS}LOGD LOGGER
-	busybox_config_option systemd FEATURE_SYSTEMD
 	busybox_config_option math FEATURE_AWK_LIBM
 
 	# all the debug options are compiler related, so punt them
