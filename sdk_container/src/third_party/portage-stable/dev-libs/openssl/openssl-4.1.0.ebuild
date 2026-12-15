@@ -48,8 +48,8 @@ BDEPEND+="
 	>=dev-lang/perl-5
 	sctp? ( >=net-misc/lksctp-tools-1.0.12 )
 	test? (
-		sys-apps/diffutils
 		app-alternatives/bc
+		sys-apps/diffutils
 		sys-process/procps
 	)
 "
@@ -61,18 +61,18 @@ MULTILIB_WRAPPED_HEADERS=(
 	/usr/include/openssl/configuration.h
 )
 
+PATCHES=(
+	"${FILESDIR}"/${PN}-4.0.1-x86-avx2.patch
+)
+
 pkg_setup() {
 	if use ktls ; then
-		if kernel_is -lt 4 18 ; then
-			ewarn "Kernel implementation of TLS (USE=ktls) requires kernel >=4.18!"
-		else
-			CONFIG_CHECK="~TLS ~TLS_DEVICE"
-			ERROR_TLS="You will be unable to offload TLS to kernel because CONFIG_TLS is not set!"
-			ERROR_TLS_DEVICE="You will be unable to offload TLS to kernel because CONFIG_TLS_DEVICE is not set!"
-			use test && CONFIG_CHECK+=" ~CRYPTO_USER_API_SKCIPHER"
+		CONFIG_CHECK="~TLS ~TLS_DEVICE"
+		ERROR_TLS="You will be unable to offload TLS to kernel because CONFIG_TLS is not set!"
+		ERROR_TLS_DEVICE="You will be unable to offload TLS to kernel because CONFIG_TLS_DEVICE is not set!"
+		use test && CONFIG_CHECK+=" ~CRYPTO_USER_API_SKCIPHER"
 
-			linux-info_pkg_setup
-		fi
+		linux-info_pkg_setup
 	fi
 
 	[[ ${MERGE_TYPE} == binary ]] && return
@@ -216,7 +216,12 @@ openssl_src_configure() {
 		$(use_ssl ktls)
 		$(use_ssl rfc3779)
 		$(use_ssl sctp)
+
 		$(use test || echo "no-tests")
+		# TODO: Wire this up (w/ cmocka dep). Some fail as of 4.1.0
+		# and may be sandbox-related.
+		#$(use test && echo "enable-unit-tests")
+
 		$(use_ssl tls-compression zlib)
 		$(use_ssl weak-ssl-ciphers)
 
@@ -224,6 +229,7 @@ openssl_src_configure() {
 		--openssldir="${EPREFIX}"${SSL_CNF_DIR}
 		--libdir=$(get_libdir)
 
+		no-makedepend
 		threads
 	)
 

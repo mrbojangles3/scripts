@@ -20,17 +20,17 @@ if [[ ${PV} == *9999 ]] ; then
 else
 	inherit verify-sig
 	SRC_URI="
-		https://github.com/openssl/openssl/releases/download/${P}/${P}.tar.gz
+		https://github.com/openssl/openssl/releases/download/${MY_P}/${MY_P}.tar.gz
 		verify-sig? (
-			https://github.com/openssl/openssl/releases/download/${P}/${P}.tar.gz.asc
+			https://github.com/openssl/openssl/releases/download/${MY_P}/${MY_P}.tar.gz.asc
 		)
 	"
 
 	if [[ ${PV} != *_alpha* && ${PV} != *_beta* ]] ; then
-		KEYWORDS="~alpha amd64 arm arm64 ~hppa ~loong ~m68k ~mips ppc ppc64 ~riscv ~s390 ~sparc x86 ~arm64-macos ~x64-macos ~x64-solaris"
+		KEYWORDS="~alpha ~amd64 ~arm ~arm64 ~hppa ~loong ~m68k ~mips ~ppc ~ppc64 ~riscv ~s390 ~sparc ~x86 ~arm64-macos ~x64-macos ~x64-solaris"
 	fi
 
-	BDEPEND="verify-sig? ( >=sec-keys/openpgp-keys-openssl-20260415 )"
+	BDEPEND="verify-sig? ( >=sec-keys/openpgp-keys-openssl-20260617-r1 )"
 fi
 
 S="${WORKDIR}"/${MY_P}
@@ -48,12 +48,17 @@ BDEPEND+="
 	>=dev-lang/perl-5
 	sctp? ( >=net-misc/lksctp-tools-1.0.12 )
 	test? (
-		sys-apps/diffutils
 		app-alternatives/bc
+		sys-apps/diffutils
 		sys-process/procps
 	)
 "
-DEPEND="${COMMON_DEPEND}"
+DEPEND="
+	${COMMON_DEPEND}
+	test? (
+		dev-util/cmocka[${MULTILIB_USEDEP}]
+	)
+"
 RDEPEND="${COMMON_DEPEND}"
 PDEPEND="app-misc/ca-certificates"
 
@@ -61,18 +66,18 @@ MULTILIB_WRAPPED_HEADERS=(
 	/usr/include/openssl/configuration.h
 )
 
+PATCHES=(
+	"${FILESDIR}"/${PN}-4.0.1-x86-avx2.patch
+)
+
 pkg_setup() {
 	if use ktls ; then
-		if kernel_is -lt 4 18 ; then
-			ewarn "Kernel implementation of TLS (USE=ktls) requires kernel >=4.18!"
-		else
-			CONFIG_CHECK="~TLS ~TLS_DEVICE"
-			ERROR_TLS="You will be unable to offload TLS to kernel because CONFIG_TLS is not set!"
-			ERROR_TLS_DEVICE="You will be unable to offload TLS to kernel because CONFIG_TLS_DEVICE is not set!"
-			use test && CONFIG_CHECK+=" ~CRYPTO_USER_API_SKCIPHER"
+		CONFIG_CHECK="~TLS ~TLS_DEVICE"
+		ERROR_TLS="You will be unable to offload TLS to kernel because CONFIG_TLS is not set!"
+		ERROR_TLS_DEVICE="You will be unable to offload TLS to kernel because CONFIG_TLS_DEVICE is not set!"
+		use test && CONFIG_CHECK+=" ~CRYPTO_USER_API_SKCIPHER"
 
-			linux-info_pkg_setup
-		fi
+		linux-info_pkg_setup
 	fi
 
 	[[ ${MERGE_TYPE} == binary ]] && return
@@ -105,9 +110,6 @@ src_prepare() {
 		einfo "Disabling test '80-test_ssl_new.t' which is known to fail with FEATURES=network-sandbox ..."
 		rm test/recipes/80-test_ssl_new.t || die
 	fi
-
-	# Test fails depending on kernel configuration, bug #699134
-	rm test/recipes/30-test_afalg.t || die
 }
 
 _openssl_variant() {
@@ -183,17 +185,18 @@ openssl_src_configure() {
 
 	local krb5=$(has_version app-crypt/mit-krb5 && echo "MIT" || echo "Heimdal")
 
-	# See if our toolchain supports __uint128_t.  If so, it's 64bit
-	# friendly and can use the nicely optimized code paths, bug #460790.
-	#local ec_nistp_64_gcc_128
-	#
-	# Disable it for now though (bug #469976)
-	# Do NOT re-enable without substantial discussion first!
-	#
-	#echo "__uint128_t i;" > "${T}"/128.c
-	#if ${CC} ${CFLAGS} -c "${T}"/128.c -o /dev/null >&/dev/null ; then
-	#       ec_nistp_64_gcc_128="enable-ec_nistp_64_gcc_128"
-	#fi
+	# Conservatively enable acceleration for NIST curves when on a known-good
+	# arch and little-endian (bug #460790, bug #469976).
+	local ec_nistp_64_gcc_128
+	local have_uint128=$(test-compile 'c' '__uint128_t i;' && echo 1 || echo 0)
+	case "$(tc-endian),${ARCH},${have_uint128}" in
+		little,amd64,1|little,arm64,1)
+			einfo "Using ec_nistp_64_gcc_128 acceleration"
+			ec_nistp_64_gcc_128="enable-ec_nistp_64_gcc_128"
+			;;
+		*)
+			;;
+	esac
 
 	local sslout=$(bash "${FILESDIR}/gentoo.config-1.0.4")
 	einfo "Using configuration: ${sslout:-(openssl knows best)}"
@@ -219,7 +222,12 @@ openssl_src_configure() {
 		$(use_ssl ktls)
 		$(use_ssl rfc3779)
 		$(use_ssl sctp)
+
+		${ec_nistp_64_gcc_128}
+
 		$(use test || echo "no-tests")
+		$(use test && echo "enable-unit-tests")
+
 		$(use_ssl tls-compression zlib)
 		$(use_ssl weak-ssl-ciphers)
 
@@ -227,6 +235,7 @@ openssl_src_configure() {
 		--openssldir="${EPREFIX}"${SSL_CNF_DIR}
 		--libdir=$(get_libdir)
 
+		no-makedepend
 		threads
 	)
 
@@ -293,10 +302,6 @@ openssl_src_install() {
 src_install() {
 	openssl_run_phase openssl_src_install
 	multilib_install_wrappers
-
-	# openssl installs perl version of c_rehash by default, but
-	# we provide a shell version via app-misc/c_rehash
-	rm "${ED}"/usr/bin/c_rehash || die
 
 	dodoc {AUTHORS,CHANGES,NEWS,README,README-PROVIDERS}.md doc/*.txt doc/${PN}-c-indent.el
 
