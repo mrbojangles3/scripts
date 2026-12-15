@@ -54,7 +54,7 @@ LICENSE="|| ( Artistic GPL-1+ )"
 SLOT="0/${SUBSLOT}"
 
 if [[ "${PV##*.}" != "9999" ]] ; then
-	KEYWORDS="~alpha ~amd64 ~arm ~arm64 ~hppa ~loong ~m68k ~mips ~ppc ~ppc64 ~riscv ~s390 ~sparc ~x86 ~arm64-macos ~x64-macos ~x64-solaris"
+	KEYWORDS="~alpha amd64 arm arm64 ~hppa ~loong ~m68k ~mips ppc ppc64 ~riscv ~s390 ~sparc x86 ~arm64-macos ~x64-macos ~x64-solaris"
 fi
 
 IUSE="berkdb perl_features_debug doc gdbm perl_features_ithreads minimal perl_features_quadmath"
@@ -63,6 +63,7 @@ RDEPEND="
 	berkdb? ( sys-libs/db:= )
 	gdbm? ( >=sys-libs/gdbm-1.8.3:= )
 	app-arch/bzip2
+	sys-libs/timezone-data
 	>=virtual/zlib-1.2.12:=
 	virtual/libcrypt:=
 "
@@ -239,6 +240,9 @@ src_remove_dual_man() {
 	pkg="$1"
 	ver="$2"
 	shift 2
+
+	has noman ${FEATURES} && return 0
+
 	case "${EBUILD_PHASE:-none}" in
 		postinst|postrm)
 			for i in "$@" ; do
@@ -776,7 +780,8 @@ src_test() {
 		ewarn "Test fails with a sandbox error (#328793) if run as root. Skipping tests..."
 		return 0
 	fi
-	TEST_JOBS="$(makeopts_jobs)" make test_harness || die "test failed"
+	# https://perldoc.perl.org/perlhack#Parallel-tests
+	TEST_JOBS="$(makeopts_jobs)" PERL_TEST_HARNESS_ASAP=1 emake test_harness
 }
 
 src_install() {
