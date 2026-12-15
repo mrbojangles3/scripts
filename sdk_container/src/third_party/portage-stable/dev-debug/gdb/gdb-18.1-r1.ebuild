@@ -7,8 +7,9 @@ EAPI=8
 # tips & notes.
 
 GUILE_COMPAT=( 2-2 3-0 )
+GUILE_REQ_USE="deprecated"
 PYTHON_COMPAT=( python3_{11..14} )
-inherit flag-o-matic guile-single linux-info python-single-r1 strip-linguas toolchain-funcs
+inherit dot-a flag-o-matic guile-single linux-info python-single-r1 strip-linguas toolchain-funcs
 
 export CTARGET=${CTARGET:-${CHOST}}
 
@@ -76,7 +77,7 @@ SRC_URI="
 
 LICENSE="GPL-3+ LGPL-2.1+"
 SLOT="0"
-IUSE="babeltrace cet +debuginfod guile lzma multitarget nls +python rocm +server sim source-highlight test vanilla +xml xxhash zstd"
+IUSE="cet +debuginfod guile lzma multitarget nls +python rocm +server sim source-highlight test vanilla +xml xxhash zstd"
 if [[ -n ${REGULAR_RELEASE} ]] ; then
 	KEYWORDS="~alpha amd64 arm arm64 ~hppa ~loong ~m68k ~mips ppc ppc64 ~riscv ~s390 ~sparc x86 ~x64-macos ~x64-solaris"
 fi
@@ -87,14 +88,12 @@ REQUIRED_USE="
 "
 RESTRICT="!test? ( test )"
 
-# <babeltrace-2: bug #951652
 RDEPEND="
 	dev-libs/mpfr:=
 	dev-libs/gmp:=
 	>=sys-libs/ncurses-5.2-r2:=
 	>=sys-libs/readline-7:=
 	virtual/zlib:=
-	babeltrace? ( dev-util/babeltrace:0/1 )
 	debuginfod? (
 		dev-libs/elfutils[debuginfod(-)]
 	)
@@ -129,6 +128,7 @@ QA_PREBUILT="usr/share/gdb/guile/*"
 
 PATCHES=(
 	"${FILESDIR}"/${PN}-8.3.1-verbose-build.patch
+	"${FILESDIR}"/${PN}-18.1-rust-split_name.patch
 )
 
 pkg_setup() {
@@ -179,6 +179,7 @@ gdb_branding() {
 
 src_configure() {
 	strip-unsupported-flags
+	use sim && use multitarget && lto-guarantee-fat
 
 	# See https://www.gnu.org/software/make/manual/html_node/Parallel-Output.html
 	# Avoid really confusing logs from subconfigure spam, makes logs far
@@ -198,7 +199,6 @@ src_configure() {
 		# Disable modules that are in a combined binutils/gdb tree. bug #490566
 		--disable-{binutils,etc,gas,gold,gprof,gprofng,ld}
 
-		$(use_with babeltrace)
 		$(use_with debuginfod)
 
 		$(use_enable test unit-tests)
@@ -258,7 +258,7 @@ src_configure() {
 		#
 		# Check which libraries to apply this to with:
 		# "${S}"/gdb/configure --help | grep without-lib | sort
-		--without-lib{babeltrace,expat,gmp,iconv,ipt,lzma,mpfr,xxhash}-prefix
+		--without-lib{expat,gmp,iconv,ipt,lzma,mpfr,xxhash}-prefix
 	)
 
 	# source-highlight is detected with pkg-config: bug #716558
@@ -288,6 +288,8 @@ src_install() {
 	emake DESTDIR="${D}" install
 
 	find "${ED}"/usr -name libiberty.a -delete || die
+
+	use sim && use multitarget && strip-lto-bytecode
 
 	# Delete translations that conflict with binutils-libs. bug #528088
 	# Note: Should figure out how to store these in an internal gdb dir.
