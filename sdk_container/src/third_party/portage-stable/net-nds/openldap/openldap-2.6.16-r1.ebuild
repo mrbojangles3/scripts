@@ -40,7 +40,7 @@ REQUIRED_USE="
 "
 RESTRICT="!test? ( test )"
 
-SYSTEM_LMDB_VER=0.9.36
+SYSTEM_LMDB_VER=0.9.37
 # openssl is needed to generate lanman-passwords required by samba
 COMMON_DEPEND="
 	kernel_linux? ( sys-apps/util-linux )
@@ -55,6 +55,8 @@ COMMON_DEPEND="
 	)
 	sasl? ( dev-libs/cyrus-sasl:= )
 	!minimal? (
+		acct-group/ldap
+		acct-user/ldap
 		dev-libs/libevent:=
 		dev-libs/libltdl
 		sys-fs/e2fsprogs
@@ -86,10 +88,6 @@ DEPEND="
 # disabled in minimal builds, so elide the accounts too.
 RDEPEND="
 	${COMMON_DEPEND}
-	!minimal? (
-		acct-group/ldap
-		acct-user/ldap
-	)
 	selinux? ( sec-policy/selinux-ldap )
 "
 BDEPEND="verify-sig? ( >=sec-keys/openpgp-keys-openldap-20201216 )"
@@ -143,6 +141,7 @@ PATCHES=(
 	"${FILESDIR}"/${PN}-2.6.1-flags.patch
 	"${FILESDIR}"/${PN}-2.6.1-fix-missing-mapping.v2.patch
 	"${FILESDIR}"/${PN}-2.5.19-gcc14-SDWORD-vs-SQLINTEGER.patch
+	"${FILESDIR}"/${PN}-2.6.13-add-check-for-sys-time.h.patch
 )
 
 openldap_filecount() {
@@ -559,7 +558,6 @@ src_configure_cxx() {
 	# This needs the libraries built by the first build run.
 	# we have to run it AFTER the main build, not just after the main configure
 	local myconf_ldapcpp=(
-		--with-libldap="${E}/lib"
 		--with-ldap-includes="${S}/include"
 	)
 
