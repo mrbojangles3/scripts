@@ -22,11 +22,13 @@ RDEPEND="
 	dev-python/cryptography[${PYTHON_USEDEP}]
 	dev-python/pefile[${PYTHON_USEDEP}]
 	dev-python/pyyaml[${PYTHON_USEDEP}]
+	dev-python/requests[${PYTHON_USEDEP}]
 "
 
 # Need systemd-detect-virt
 BDEPEND="
 	test? (
+		dev-libs/libisoburn
 		sys-apps/systemd
 	)
 "
@@ -53,6 +55,9 @@ python_install_all() {
 
 	doinitd "${FILESDIR}/kernel-bootcfg-boot-successful"
 	systemd_dounit systemd/kernel-bootcfg-boot-successful.service
+
+	exeinto /usr/libexec
+	doexe systemd/uki-boot-successful
 
 	# Use our own provided by sys-kernel/installkernel[efistub,systemd]
 	#exeinto /usr/lib/kernel/install.d
