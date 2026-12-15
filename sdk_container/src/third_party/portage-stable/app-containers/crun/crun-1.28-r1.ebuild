@@ -23,6 +23,7 @@ SLOT="0"
 IUSE="+bpf +caps criu +seccomp selinux systemd static-libs"
 
 DEPEND="
+	dev-libs/blake3
 	dev-libs/json-c:=
 	sys-kernel/linux-headers
 	caps? ( sys-libs/libcap )
@@ -56,6 +57,7 @@ src_configure() {
 	fi
 	local myeconfargs=(
 		--cache-file="${S}"/config.cache
+		--enable-embedded-blake3=no
 		$(use_enable bpf)
 		$(use_enable caps)
 		$(use_enable criu)
