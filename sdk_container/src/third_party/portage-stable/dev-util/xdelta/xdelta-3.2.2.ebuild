@@ -9,7 +9,7 @@ MY_P=xdelta3-${PV}
 DESCRIPTION="Computes changes between binary or text files and creates deltas"
 HOMEPAGE="https://github.com/jmacd/xdelta/"
 SRC_URI="https://github.com/jmacd/xdelta/releases/download/v${PV}/${MY_P}.tar.gz"
-S="${WORKDIR}/${MY_P}/xdelta3"
+S="${WORKDIR}/${MY_P}"
 
 LICENSE="GPL-2"
 SLOT="3"
