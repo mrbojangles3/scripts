@@ -140,9 +140,11 @@ DEPEND="${COMMON_DEPEND}
 		)
 	)"
 RDEPEND="${COMMON_DEPEND}
-	client? ( net-fs/cifs-utils[ads?] )
 	python? ( ${PYTHON_DEPS} )
 	selinux? ( sec-policy/selinux-samba )
+"
+PDEPEND="
+	client? ( net-fs/cifs-utils[ads?] )
 "
 BDEPEND="${PYTHON_DEPS}
 	app-text/docbook-xsl-stylesheets
@@ -160,8 +162,6 @@ WAF_BINARY="${S}/buildtools/bin/waf"
 SHAREDMODS=""
 
 pkg_setup() {
-	# Package fails to build with distcc
-	export DISTCC_DISABLE=1
 	export PYTHONHASHSEED=1
 
 	python-single-r1_pkg_setup

@@ -5,7 +5,8 @@ EAPI=8
 
 PYTHON_COMPAT=( python3_{12..14} )
 PYTHON_REQ_USE="threads(+),xml(+)"
-inherit python-single-r1 flag-o-matic waf-utils multilib-minimal linux-info optfeature systemd pam tmpfiles
+VERIFY_SIG_OPENPGP_KEY_PATH=/usr/share/openpgp-keys/samba.asc
+inherit python-single-r1 flag-o-matic waf-utils multilib-minimal linux-info optfeature systemd pam tmpfiles verify-sig
 
 DESCRIPTION="Samba Suite Version 4"
 HOMEPAGE="https://samba.org/"
@@ -13,10 +14,16 @@ HOMEPAGE="https://samba.org/"
 MY_PV="${PV/_rc/rc}"
 MY_P="${PN}-${MY_PV}"
 if [[ ${PV} == *_rc* ]]; then
-	SRC_URI="https://download.samba.org/pub/samba/rc/${MY_P}.tar.gz"
+	SRC_URI="
+		https://download.samba.org/pub/samba/rc/${MY_P}.tar.gz
+		verify-sig? ( https://download.samba.org/pub/samba/rc/${MY_P}.tar.asc )
+	"
 else
-	SRC_URI="https://download.samba.org/pub/samba/stable/${MY_P}.tar.gz"
-	KEYWORDS="~alpha ~amd64 ~arm ~arm64 ~hppa ~loong ~mips ~ppc ~ppc64 ~riscv ~sparc ~x86"
+	SRC_URI="
+		https://download.samba.org/pub/samba/stable/${MY_P}.tar.gz
+		verify-sig? ( https://download.samba.org/pub/samba/stable/${MY_P}.tar.asc )
+	"
+	KEYWORDS="~amd64 ~arm ~arm64 ~hppa ~loong ~mips ~ppc ~ppc64 ~riscv ~sparc ~x86"
 fi
 S="${WORKDIR}/${MY_P}"
 
@@ -57,8 +64,8 @@ MULTILIB_WRAPPED_HEADERS=(
 	/usr/include/samba-4.0/ctdb_version.h
 )
 
-TALLOC_VERSION="2.4.4"
-TDB_VERSION="1.4.15"
+TALLOC_VERSION="2.4.3"
+TDB_VERSION="1.4.14"
 TEVENT_VERSION="0.17.1"
 
 COMMON_DEPEND="
@@ -140,14 +147,17 @@ DEPEND="${COMMON_DEPEND}
 		)
 	)"
 RDEPEND="${COMMON_DEPEND}
-	client? ( net-fs/cifs-utils[ads?] )
 	python? ( ${PYTHON_DEPS} )
 	selinux? ( sec-policy/selinux-samba )
+"
+PDEPEND="
+	client? ( net-fs/cifs-utils[ads?] )
 "
 BDEPEND="${PYTHON_DEPS}
 	app-text/docbook-xsl-stylesheets
 	dev-libs/libxslt
 	virtual/pkgconfig
+	verify-sig? ( sec-keys/openpgp-keys-samba )
 "
 
 PATCHES=(
@@ -160,8 +170,6 @@ WAF_BINARY="${S}/buildtools/bin/waf"
 SHAREDMODS=""
 
 pkg_setup() {
-	# Package fails to build with distcc
-	export DISTCC_DISABLE=1
 	export PYTHONHASHSEED=1
 
 	python-single-r1_pkg_setup
@@ -171,6 +179,18 @@ pkg_setup() {
 		SHAREDMODS+=",idmap_rid,idmap_tdb2,idmap_ad"
 	elif use ads ; then
 		SHAREDMODS+=",idmap_ad"
+	fi
+}
+
+src_unpack() {
+	# Upstream sign the decompressed .tar
+	if use verify-sig; then
+		einfo "Unpacking ${P}.tar.gz ..."
+		verify-sig_verify_detached - "${DISTDIR}/${MY_P}.tar.asc" \
+			< <(gzip -cd "${DISTDIR}/${MY_P}.tar.gz" | tee >(tar -xf -))
+		assert "Unpack failed"
+	else
+		default
 	fi
 }
 
