@@ -26,7 +26,7 @@ IUSE="+native-extensions"
 BDEPEND="
 	native-extensions? (
 		$(python_gen_cond_dep '
-			>=dev-python/cython-3.0.8[${PYTHON_USEDEP}]
+			>=dev-python/cython-3.3.0[${PYTHON_USEDEP}]
 		' 'python*')
 	)
 "
