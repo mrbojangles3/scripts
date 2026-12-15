@@ -117,7 +117,7 @@ RDEPEND="
 		)
 		mbedtls? (
 			app-misc/ca-certificates
-			net-libs/mbedtls:3=[${MULTILIB_USEDEP}]
+			>=net-libs/mbedtls-3.2.0:3=[${MULTILIB_USEDEP}]
 		)
 		openssl? (
 			ech? ( >=dev-libs/openssl-4.0.0_beta1:=[static-libs?,${MULTILIB_USEDEP}] )
@@ -143,7 +143,7 @@ BDEPEND="
 	verify-sig? ( sec-keys/openpgp-keys-danielstenberg )
 "
 
-DOCS=( README docs/{FEATURES.md,INTERNALS.md,FAQ.md,BUGS.md,CONTRIBUTE.md} )
+DOCS=( README docs/{FEATURES.md,FAQ.md,BUGS.md,CONTRIBUTE.md} )
 
 MULTILIB_WRAPPED_HEADERS=(
 	/usr/include/curl/curlbuild.h
@@ -170,6 +170,7 @@ QA_CONFIG_IMPL_DECL_SKIP=(
 PATCHES=(
 	"${FILESDIR}/${PN}-prefix-6.patch"
 	"${FILESDIR}/${PN}-respect-cflags-3.patch"
+	"${FILESDIR}/${PN}-mbedtls-pkgconfig.patch"
 )
 
 src_prepare() {
@@ -263,7 +264,6 @@ multilib_src_configure() {
 		$(use_enable ldap ldaps)
 		$(use_enable ldap)
 		$(use_enable pop3)
-		--disable-smb # Removed upstream in late 2026
 		$(use_with ssh libssh2) # enables scp/sftp
 		--enable-rtsp
 		$(use_enable smtp)
@@ -305,7 +305,6 @@ multilib_src_configure() {
 		--enable-mime
 		--enable-negotiate-auth
 		--enable-netrc
-		--disable-ntlm # To be removed late 2026
 		--enable-progress-meter
 		--enable-proxy
 		--enable-rt
@@ -313,7 +312,6 @@ multilib_src_configure() {
 		--disable-sspi
 		$(use_enable static-libs static)
 		--enable-symbol-hiding
-		--enable-tls-srp
 		--disable-versioned-symbols
 	)
 
