@@ -3,7 +3,7 @@
 
 EAPI=8
 
-PYTHON_COMPAT=( python3_{11..14} )
+PYTHON_COMPAT=( python3_{12..15} )
 VERIFY_SIG_OPENPGP_KEY_PATH=/usr/share/openpgp-keys/ludovicrousseau.asc
 inherit meson-multilib python-single-r1 tmpfiles udev verify-sig
 
@@ -48,7 +48,7 @@ BDEPEND="
 
 PATCHES=(
 	"${FILESDIR}"/${PN}-2.4.0-change-setup-spy-script-location.patch
-	"${FILESDIR}"/${PN}-2.4.0-systemd-sysusers-fixup.patch
+	"${FILESDIR}"/${PN}-2.5.1-systemd-sysusers-fixup.patch
 )
 
 multilib_src_configure() {
