@@ -5,7 +5,7 @@
 EAPI=8
 
 DISTUTILS_USE_PEP517=setuptools
-PYTHON_COMPAT=( python3_{11..15} python3_{13..15}t pypy3_11 )
+PYTHON_COMPAT=( python3_{12..15} python3_{14..15}t )
 
 inherit distutils-r1 pypi
 
@@ -28,28 +28,12 @@ BDEPEND="
 
 distutils_enable_tests unittest
 
-python_prepare_all() {
-	# c_ast.py is preprocessed from _c_ast.cfg, really no point
-	# in regenerating it
-
-	# kill sys.path manipulations to force the tests to use built files
-	sed -i -e '/sys\.path/d' tests/*.py || die
-
-	# Ensure we can find tests in our directory
-	sed -i -e 's/from tests.test_util/from test_util/g' tests/test_*.py || die
-
-	ln -s "${S}"/examples tests/examples || die
-
-	rm tests/test_examples.py || die
-
-	distutils-r1_python_prepare_all
-}
+# c_ast.py is preprocessed from _c_ast.cfg, really no point
+# in regenerating it
 
 python_test() {
 	# Skip tests if cpp is not in PATH
 	type -P cpp >/dev/null || return 0
-	# change workdir to avoid '.' import
-	cd tests || die
 
 	# Ensure that 'cpp' is called with the right arguments
 	# Tests don't seem to always pass the include they intend to use.
